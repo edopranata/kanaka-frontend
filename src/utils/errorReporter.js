@@ -100,13 +100,16 @@ export function reportError({ kind, message, stack, location, method }) {
 }
 
 // Pesan yang bukan bug aplikasi (ekstensi browser, ResizeObserver, skrip lintas domain tanpa detail).
-const IGNORED = /ResizeObserver loop|^Script error\.?$|chrome-extension:|moz-extension:|safari-extension:/i
+const IGNORED = /ResizeObserver loop|^Script error\.?$|chrome-extension:|moz-extension:|safari-(web-)?extension:/i
+// Error yang berasal dari kode ekstensi browser (mis. dompet kripto menyuntik inpage.js ke setiap halaman).
+const EXTENSION_STACK = /(chrome|moz|safari(-web)?)-extension:\/\//i
+const fromExtension = (...texts) => texts.some((text) => text && EXTENSION_STACK.test(String(text)))
 
 /** Pasang penangkap error global + Vue. */
 export function installErrorReporter(app) {
   window.addEventListener('error', (event) => {
     const message = event.message || event.error?.message
-    if (!message || IGNORED.test(message) || IGNORED.test(event.filename || '')) return
+    if (!message || IGNORED.test(message) || fromExtension(event.filename, event.error?.stack)) return
     reportError({ kind: 'error', message, stack: event.error?.stack, location: event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : null })
   })
 
@@ -115,14 +118,14 @@ export function installErrorReporter(app) {
     // Error request API sudah dilaporkan lewat interceptor (timeout/koneksi) atau tercatat di server (500).
     if (reason?.isAxiosError || reason?.name === 'CanceledError') return
     const message = reason?.message || (typeof reason === 'string' ? reason : '')
-    if (!message || IGNORED.test(message)) return
+    if (!message || IGNORED.test(message) || fromExtension(reason?.stack)) return
     reportError({ kind: 'promise', message, stack: reason?.stack })
   })
 
   const previous = app.config.errorHandler
   app.config.errorHandler = (error, instance, info) => {
     const component = instance?.$options?.name || instance?.$options?.__name || 'komponen'
-    reportError({ kind: 'vue', message: error?.message || String(error), stack: error?.stack, location: `${component} (${info})` })
+    if (!fromExtension(error?.stack)) reportError({ kind: 'vue', message: error?.message || String(error), stack: error?.stack, location: `${component} (${info})` })
     if (previous) previous(error, instance, info)
     else console.error(error)
   }

@@ -1,0 +1,35 @@
+# Dependabot: pembaruan dependensi otomatis (PR mingguan ke branch dev, bukan main — main = produksi).
+# Alur: tinjau & uji PR di dev → ikut rilis mingguan (merge dev → main ≥ 17.00).
+# Dependabot membaca file ini dari branch utama (main), jadi aktif setelah file ini ikut rilis.
+# PR *security update* selalu diarahkan GitHub ke main — jangan di-merge langsung; terapkan lewat dev.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Jakarta"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      # Pembaruan minor & patch digabung satu PR; versi mayor tetap PR terpisah agar ditinjau khusus.
+      minor-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Jakarta"
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]
